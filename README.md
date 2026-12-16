@@ -6,25 +6,25 @@
 
 ## English
 
-# Mecanum Chassis
+# Mecanum-Wheel Chassis Control
 
-Four M3508 motors with C620 ESCs over CAN3, with IDs 1 to 4.
+Closed-loop wheel speed control in C (FreeRTOS) for a four-wheel DJI M3508 + C620 mecanum chassis on CAN3 (motor IDs 1–4).
 
 | Item | Details |
 |---|---|
-| Motors | 4x M3508 + C620 ESCs |
+| Motors | 4× DJI M3508 + C620 ESCs |
 | Bus | CAN3 |
-| Motor IDs | 1 to 4 |
-| Control | Speed control: mecanum kinematics solve the target speeds of the four wheels, and each wheel runs its own speed-loop PID to compute the current sent to its ESC; no angle loop is implemented |
+| Motor IDs | 1–4 |
+| Control | Speed control: X-configuration mecanum inverse kinematics maps body velocity (`vx`, `vy`, `wz`) to target wheel RPM, and four independent speed-loop PIDs compute the current commands packed into CAN frame `0x200` (no angle loop) |
 
-It uses the team BSP's `PID.h`, `Motor.h`, `DJI_Motor.h`, `Task_Can.h`, and `sysconfig.h`; the BSP is not in this repo.
+Built against FreeRTOS and the team's internal BSP (`PID.h`, `Motor.h`, `DJI_Motor.h`, `Task_Can.h`, `sysconfig.h`), which is not included in this repository.
 
 ## Files
 
-- `app_config.h`: configuration — IDs, CAN port, directions, gains, wheelbase, and track width are all here
-- `chassis.c` / `chassis.h`: kinematics solving plus the speed loop — converts vx, vy, wz into the four wheels' speeds, then computes the currents and sends them out
-- `chassis_app.c` / `chassis_app.h`: the chassis task — registers the four M3508s, runs the solver on a fixed cycle, and exposes interfaces for setting the target velocity and feeding back measurements
-- `pid_app.c` / `pid_app.h`: routes feedback for the DJI motors
+- [`app_config.h`](app_config.h): Centralized parameters for motor IDs, CAN bus, wheel directions, PID gains, half-wheelbase, half-track width, wheel radius, and FreeRTOS task priorities.
+- [`chassis.c`](chassis.c) / [`chassis.h`](chassis.h): Mecanum kinematics solver (`Chassis_Solve`), output-shaft-to-rotor gear-ratio conversion, per-wheel speed-loop PID step, and `0x200` CAN current frame packing.
+- [`chassis_app.c`](chassis_app.c) / [`chassis_app.h`](chassis_app.h): FreeRTOS integration layer that creates the CAN TX queue/task, registers the four M3508 motors, runs the 1 ms chassis loop, and exposes `ChassisApp_SetCmd` (target body velocity) and `ChassisApp_FeedDJI` (CAN RX frame hook).
+- [`pid_app.c`](pid_app.c) / [`pid_app.h`](pid_app.h): DJI motor CAN feedback router (`DJIFeedback_Route`), plus shared GM6020 PID tasks from earlier bring-up stages.
 
 ---
 
